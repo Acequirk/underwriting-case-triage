@@ -1,6 +1,9 @@
 package triage.spring;
 
 import org.springframework.http.HttpStatus;
+import com.google.gson.JsonParser;
+import com.google.gson.JsonParseException;
+import triage.web.Body;
 import org.springframework.web.bind.annotation.*;
 import triage.model.*;
 import triage.rules.Rule;
@@ -23,22 +26,15 @@ class CaseController {
         this.service = service;
     }
 
-    // Request bodies. Wrapper types (Long, Integer, Boolean) let us tell "missing" from zero/false.
-    record SubmitRequest(String applicantRef, ProductType productType, Long sumAssured, Integer age,
-                         Boolean smoker, Double bmi, Integer occupationClass, Boolean priorClaims,
-                         CountryRisk countryRisk, Boolean pep, Boolean docsComplete, String actor) {
-    }
-
-    record ActorRequest(String actor) {
-    }
-
-    record AssignRequest(String assignee, Authority authority) {
-    }
-
-    record DecisionRequest(String actor, Decision decision, String reason) {
-    }
-
-    record OverrideRequest(String actor, Route route, String reason) {
+    // Both HTTP adapters use the same strict input validator.
+    private Body parseBody(String raw) {
+        try {
+            var json = JsonParser.parseString(raw);
+            if (!json.isJsonObject()) throw new ValidationException("Request body must be an object");
+            return new Body(json.getAsJsonObject());
+        } catch (JsonParseException e) {
+            throw new ValidationException("Request body must be valid JSON");
+        }
     }
 
     @GetMapping("/health")
@@ -70,36 +66,53 @@ class CaseController {
 
     @PostMapping("/cases")
     @ResponseStatus(HttpStatus.CREATED)
-    CaseView submit(@RequestBody SubmitRequest r) {
-        if (r.sumAssured() == null || r.age() == null || r.bmi() == null || r.occupationClass() == null
-                || r.productType() == null || r.countryRisk() == null || r.applicantRef() == null || r.actor() == null) {
-            throw new ValidationException(List.of(
-                    "applicantRef, productType, sumAssured, age, bmi, occupationClass, countryRisk and actor are required"));
-        }
-        Application application = new Application(r.applicantRef(), r.productType(), r.sumAssured(), r.age(),
-                Boolean.TRUE.equals(r.smoker()), r.bmi(), r.occupationClass(), Boolean.TRUE.equals(r.priorClaims()),
-                r.countryRisk(), Boolean.TRUE.equals(r.pep()), Boolean.TRUE.equals(r.docsComplete()));
-        return service.submit(application, r.actor());
+    CaseView submit(@RequestBody String raw) {
+        Body b = parseBody(raw);
+        Application application = new Application(
+                b.string("applicantRef", true), b.choice(ProductType.class, "productType", true),
+                b.whole("sumAssured"), (int) b.whole("age"), b.bool("smoker"), b.decimal("bmi"),
+                (int) b.whole("occupationClass"), b.bool("priorClaims"),
+                b.choice(CountryRisk.class, "countryRisk", true), b.bool("pep"), b.bool("docsComplete"));
+        String actor = b.string("actor", true);
+        b.check();
+        return service.submit(application, actor);
     }
 
     @PostMapping("/cases/{id}/documents")
-    CaseView documents(@PathVariable long id, @RequestBody ActorRequest r) {
-        return service.receiveDocuments(id, r.actor());
+    CaseView documents(@PathVariable long id, @RequestBody String raw) {
+        Body b = parseBody(raw);
+        String actor = b.string("actor", true);
+        b.check();
+        return service.receiveDocuments(id, actor);
     }
 
     @PostMapping("/cases/{id}/assign")
-    CaseView assign(@PathVariable long id, @RequestBody AssignRequest r) {
-        return service.assign(id, r.assignee(), r.authority());
+    CaseView assign(@PathVariable long id, @RequestBody String raw) {
+        Body b = parseBody(raw);
+        String who = b.string("assignee", true);
+        Authority authority = b.choice(Authority.class, "authority", true);
+        b.check();
+        return service.assign(id, who, authority);
     }
 
     @PostMapping("/cases/{id}/decision")
-    CaseView decide(@PathVariable long id, @RequestBody DecisionRequest r) {
-        return service.decide(id, r.actor(), r.decision(), r.reason());
+    CaseView decide(@PathVariable long id, @RequestBody String raw) {
+        Body b = parseBody(raw);
+        String actor = b.string("actor", true);
+        Decision decision = b.choice(Decision.class, "decision", true);
+        String reason = b.string("reason", false);
+        b.check();
+        return service.decide(id, actor, decision, reason);
     }
 
     @PostMapping("/cases/{id}/override")
-    CaseView override(@PathVariable long id, @RequestBody OverrideRequest r) {
-        return service.overrideRoute(id, r.actor(), r.route(), r.reason());
+    CaseView override(@PathVariable long id, @RequestBody String raw) {
+        Body b = parseBody(raw);
+        String actor = b.string("actor", true);
+        Route route = b.choice(Route.class, "route", true);
+        String reason = b.string("reason", false);
+        b.check();
+        return service.overrideRoute(id, actor, route, reason);
     }
 
     @GetMapping("/rules")

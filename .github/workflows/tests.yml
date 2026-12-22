@@ -15,6 +15,31 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: npm install
+      - run: npm ci
       - run: npm test
       - run: npm run build
+  spring:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21, cache: maven }
+      - run: mvn -B install
+      - run: mvn -B -f spring-api/pom.xml package
+  docker-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up -d --build
+      - name: Wait for API
+        run: |
+          for i in $(seq 1 90); do
+            if curl -fsS http://localhost:8080/health; then exit 0; fi
+            sleep 2
+          done
+          docker compose logs
+          exit 1
+      - run: curl -fsS http://localhost:5173/ | grep "Underwriting Case Triage"
+      - run: python3 scripts/uat.py --out /tmp/uat_results.csv
+      - if: always()
+        run: docker compose down

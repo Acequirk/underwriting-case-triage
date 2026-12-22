@@ -1,8 +1,8 @@
 # UNVERIFIED: written without a running Docker daemon.
 FROM node:22-alpine AS build
 WORKDIR /web
-COPY package.json ./
-RUN npm install
+COPY package.json package-lock.json ./
+RUN npm ci
 COPY . .
 RUN npm run build
 

@@ -9,15 +9,15 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** Reads typed values from a JSON object and collects every type problem, so a client sees all of them at once. */
-final class Body {
+public final class Body {
     private final JsonObject json;
     private final List<String> errors = new ArrayList<>();
 
-    Body(JsonObject json) {
+    public Body(JsonObject json) {
         this.json = json;
     }
 
-    String string(String key, boolean required) {
+    public String string(String key, boolean required) {
         JsonElement e = json.get(key);
         if (isMissing(e)) {
             if (required) errors.add(key + " is required");
@@ -30,7 +30,7 @@ final class Body {
         return e.getAsString();
     }
 
-    long whole(String key) {
+    public long whole(String key) {
         JsonElement e = json.get(key);
         if (isMissing(e)) {
             errors.add(key + " is required");
@@ -45,7 +45,7 @@ final class Body {
         }
     }
 
-    double decimal(String key) {
+    public double decimal(String key) {
         JsonElement e = json.get(key);
         if (isMissing(e)) {
             errors.add(key + " is required");
@@ -58,7 +58,7 @@ final class Body {
         return e.getAsDouble();
     }
 
-    boolean bool(String key) {
+    public boolean bool(String key) {
         JsonElement e = json.get(key);
         if (isMissing(e)) {
             errors.add(key + " is required");
@@ -71,7 +71,7 @@ final class Body {
         return e.getAsBoolean();
     }
 
-    <E extends Enum<E>> E choice(Class<E> type, String key, boolean required) {
+    public <E extends Enum<E>> E choice(Class<E> type, String key, boolean required) {
         String raw = string(key, required);
         if (raw == null) return null;
         try {
@@ -83,7 +83,7 @@ final class Body {
     }
 
     /** Throws if any value read so far had a problem. */
-    void check() {
+    public void check() {
         if (!errors.isEmpty()) {
             throw new ValidationException(errors);
         }

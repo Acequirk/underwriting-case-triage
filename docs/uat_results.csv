@@ -1,0 +1,6 @@
+ID,Requirement,Expected result,Actual result,Status
+UAT-01,BR-01: route complete low-risk case,"201, FAST_TRACK, ON_TRACK",HTTP 201; route=FAST_TRACK; SLA=ON_TRACK,PASS
+UAT-02,BR-02: hold SLA until documents complete,"201, PAUSED/null due; 200 TRIAGED with due date","HTTP 201; AWAITING_DOCUMENTS/PAUSED, due=None; documents HTTP 200; TRIAGED/ON_TRACK, due set=True",PASS
+UAT-03,BR-03: enforce hard senior-review rules,201 SENIOR_REVIEW; junior assignment and downgrade return 409,HTTP 201; SENIOR_REVIEW; junior assignment HTTP 409; downgrade HTTP 409,PASS
+UAT-04,BR-04: reject incomplete input,400 with docsComplete required error,HTTP 400; docsComplete required=True; 11 validation errors,PASS
+UAT-05,BR-05: controlled decision and audit,"409 before assignment, 400 missing decline reason, 200 approved; four audit events, MET","submit 201; unassigned decision 409; assign 200; decline without reason 400; approve 200; DECIDED/MET; audit=SUBMITTED,TRIAGED,ASSIGNED,DECISION",PASS
